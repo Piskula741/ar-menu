@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AR Menu</title>
+  <script type="module" src="vendor/model-viewer.min.js"></script>
+  <style>
+    :root { --bg:#111; --fg:#fff; --muted:#aaa; --accent:#ff7a1a; --card:#1c1c1c; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+      font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    body { display:flex; flex-direction:column; }
+    header { padding:16px 16px 8px; }
+    header h1 { margin:0; font-size:22px; }
+    header p { margin:4px 0 0; color:var(--muted); font-size:14px; }
+    .price { color:var(--accent); font-weight:600; }
+    model-viewer { flex:1; width:100%; min-height:60vh; background:radial-gradient(#2a2a2a,#111);
+      --poster-color:transparent; }
+    .ar-btn { position:absolute; left:50%; bottom:24px; transform:translateX(-50%);
+      border:0; border-radius:999px; padding:14px 26px; font-size:17px; font-weight:600;
+      background:var(--accent); color:#fff; box-shadow:0 6px 20px rgba(0,0,0,.4); }
+    .no-ar { position:absolute; left:16px; right:16px; bottom:20px; text-align:center;
+      font-size:14px; color:var(--muted); display:none; }
+    .list { padding:8px 16px 24px; display:grid; gap:10px; }
+    .list a { display:block; background:var(--card); border-radius:12px; padding:14px 16px;
+      color:var(--fg); text-decoration:none; }
+    .list a span { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
+    .hint { padding:0 16px 16px; color:var(--muted); font-size:13px; text-align:center; }
+    #error { padding:24px 16px; color:#f88; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Loading…</h1>
+    <p id="desc"></p>
+  </header>
+  <main id="main"></main>
+  <script>
+    // URL shapes:  index.html?item=rubiks-cube  (one item, what a QR code points to)
+    //              index.html                   (list of all items)
+    const params = new URLSearchParams(location.search);
+    const wanted = params.get('item');
+    const main = document.getElementById('main');
+    const $ = id => document.getElementById(id);
+
+    fetch('menu.json').then(r => r.json()).then(menu => {
+      const item = menu.items.find(i => i.id === wanted);
+      if (!item) return showList(menu);
+      showItem(item);
+    }).catch(e => { $('title').textContent = 'Could not load menu'; main.innerHTML = '<p id="error">' + e + '</p>'; });
+
+    function showList(menu) {
+      document.title = menu.restaurant;
+      $('title').textContent = menu.restaurant;
+      $('desc').textContent = 'Tap a dish to see it in 3D, then place it on your table.';
+      main.className = 'list';
+      main.innerHTML = menu.items.map(i =>
+        `<a href="?item=${encodeURIComponent(i.id)}">${i.name}${i.price ? ' · <b class="price">' + i.price + '</b>' : ''}<span>${i.description || ''}</span></a>`
+      ).join('');
+    }
+
+    function showItem(item) {
+      document.title = item.name;
+      $('title').innerHTML = item.name + (item.price ? ' <span class="price">' + item.price + '</span>' : '');
+      $('desc').textContent = item.description || '';
+      main.style.cssText = 'flex:1;display:flex;flex-direction:column;position:relative';
+      const mv = document.createElement('model-viewer');
+      mv.setAttribute('src', item.glb);
+      if (item.usdz) mv.setAttribute('ios-src', item.usdz);  // optional; otherwise iOS builds one on the fly
+      mv.setAttribute('alt', item.name);
+      mv.setAttribute('ar', '');
+      mv.setAttribute('ar-modes', 'webxr scene-viewer quick-look');
+      mv.setAttribute('ar-placement', 'floor');      // sits on the table
+      mv.setAttribute('ar-scale', 'fixed');          // real size, can't be pinched bigger
+      mv.setAttribute('camera-controls', '');
+      mv.setAttribute('touch-action', 'pan-y');
+      mv.setAttribute('auto-rotate', '');
+      mv.setAttribute('shadow-intensity', '1');
+      mv.setAttribute('environment-image', 'neutral');
+      mv.setAttribute('exposure', '1');
+      mv.innerHTML = `
+        <button slot="ar-button" class="ar-btn">📷 View on your table</button>
+        <div class="no-ar" id="noar">Open this page on a phone to place it on your table.<br>Drag to rotate.</div>`;
+      main.appendChild(mv);
+      // Show a note on desktops / unsupported phones
+      mv.addEventListener('load', () => { if (!mv.canActivateAR) $('noar').style.display = 'block'; });
+      mv.addEventListener('ar-status', e => {
+        if (e.detail.status === 'failed') { $('noar').textContent = 'AR could not start on this device. Drag to rotate instead.'; $('noar').style.display = 'block'; }
+      });
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = 'Point your camera at the table and move it slowly until the dish appears.';
+      document.body.appendChild(hint);
+    }
+  </script>
+</body>
+</html>

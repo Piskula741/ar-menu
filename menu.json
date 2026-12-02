@@ -1,0 +1,13 @@
+{
+  "restaurant": "AR Menu Demo",
+  "items": [
+    {
+      "id": "rubiks-cube",
+      "name": "Rubik's Cube",
+      "description": "Test object at real size (5.7 cm). Swap in a dish when you have one.",
+      "price": "",
+      "glb": "models/rubiks-cube.glb",
+      "usdz": ""
+    }
+  ]
+}

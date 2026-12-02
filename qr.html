@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR Codes</title>
+  <script src="vendor/qrcode.js"></script>
+  <style>
+    body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; margin:0; padding:16px; background:#f4f4f4; color:#111; }
+    h1 { font-size:20px; margin:0 0 8px; }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    input { flex:1; min-width:240px; padding:10px; font-size:15px; border:1px solid #bbb; border-radius:8px; }
+    button { padding:10px 16px; font-size:15px; border:0; border-radius:8px; background:#ff7a1a; color:#fff; cursor:pointer; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; }
+    .card { background:#fff; border-radius:12px; padding:16px; text-align:center; break-inside:avoid; }
+    .card svg { width:180px; height:180px; }
+    .card h2 { font-size:17px; margin:8px 0 2px; }
+    .card p { font-size:12px; color:#555; margin:0 0 8px; word-break:break-all; }
+    .card a { font-size:13px; }
+    @media print { .controls, .help, .card a { display:none; } body { background:#fff; } .card { border:1px solid #ddd; } }
+  </style>
+</head>
+<body>
+  <h1>Print QR codes for your AR menu</h1>
+  <p class="help">Paste the public address where this folder is hosted (for example <code>https://yourname.github.io/ar-menu/</code>). One QR code is made for each item in <code>menu.json</code>.</p>
+  <div class="controls">
+    <input id="base" placeholder="https://yourname.github.io/ar-menu/">
+    <button id="go">Make QR codes</button>
+    <button id="print">Print</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <script>
+    const base = document.getElementById('base');
+    // When this page is itself hosted, default to its own folder
+    if (location.protocol.startsWith('http')) base.value = location.href.replace(/qr\.html.*$/, '');
+
+    function make() {
+      let root = base.value.trim();
+      if (!root) return;
+      if (!root.endsWith('/')) root += '/';
+      fetch('menu.json').then(r => r.json()).then(menu => {
+        document.getElementById('grid').innerHTML = menu.items.map(item => {
+          const url = root + '?item=' + encodeURIComponent(item.id);
+          const qr = qrcode(0, 'M');
+          qr.addData(url);
+          qr.make();
+          const svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+          const file = 'qr-' + item.id + '.svg';
+          const href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+          return `<div class="card">${svg}<h2>${item.name}</h2><p>Scan to see it on your table</p><p>${url}</p><a download="${file}" href="${href}">Download SVG</a></div>`;
+        }).join('');
+      });
+    }
+    document.getElementById('go').onclick = make;
+    document.getElementById('print').onclick = () => window.print();
+    if (base.value) make();
+  </script>
+</body>
+</html>
